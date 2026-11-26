@@ -2402,6 +2402,11 @@ function invApplyOp(state, op) {
         else delete cat.statuses;
       }
       if (op.noStock !== undefined) cat.noStock = op.noStock === true;
+      if (op.hideCols !== undefined) {
+        const hc = Array.isArray(op.hideCols) ? op.hideCols.filter((k) => ['status', 'wer', 'pack', 'box'].includes(k)) : [];
+        if (hc.length) cat.hideCols = hc;
+        else delete cat.hideCols;
+      }
       if (op.itemLabel !== undefined) {
         if (String(op.itemLabel).trim().slice(0, 30)) cat.itemLabel = String(op.itemLabel).trim().slice(0, 30);
         else delete cat.itemLabel;
@@ -2589,6 +2594,10 @@ window.addCategory = async function () {
   if (!v.stock) ops.push({ op: 'editCat', c: id, noStock: true });
   invCommit(ops);
 };
+window.catCols = function (cat) {
+  const h = (cat && Array.isArray(cat.hideCols)) ? cat.hideCols : [];
+  return { status: !h.includes('status'), wer: !h.includes('wer'), pack: !h.includes('pack'), box: !h.includes('box') };
+};
 window.editCategory = async function (catIdx) {
   if (!window.can('inventar.catEdit')) return;
   const cat = window.inventarData[catIdx];
@@ -2599,6 +2608,10 @@ window.editCategory = async function (catIdx) {
       { key: 'title', label: 'Name', type: 'text', value: cat.title, required: true, maxlength: 80 },
       { key: 'itemLabel', label: 'Titel der ersten Spalte', type: 'text', value: window.catItemLabel(cat), hint: 'z. B. Gegenstand oder Details', maxlength: 30 },
       { key: 'stock', label: 'Bedarf und Lager anzeigen', type: 'checkbox', value: !window.catNoStock(cat) },
+      { key: 'colStatus', label: 'Spalte „Status“ anzeigen', type: 'checkbox', value: window.catCols(cat).status },
+      { key: 'colWer', label: 'Spalte „Verantwortlich“ anzeigen', type: 'checkbox', value: window.catCols(cat).wer },
+      { key: 'colPack', label: 'Spalte „Eingepackt“ anzeigen', type: 'checkbox', value: window.catCols(cat).pack },
+      { key: 'colBox', label: 'Spalte „Box“ anzeigen', type: 'checkbox', value: window.catCols(cat).box },
       { key: 'statuses', label: 'Status-Optionen', type: 'statuses', value: window.getCategoryStatuses(cat), defaults: defaultStatusesFor(cat) }
     ],
     okText: 'Speichern'
@@ -2613,6 +2626,7 @@ window.editCategory = async function (catIdx) {
     title: v.title.trim(),
     itemLabel: label === defaultItemLabel(cat) ? '' : label,
     noStock: !v.stock,
+    hideCols: [!v.colStatus && 'status', !v.colWer && 'wer', !v.colPack && 'pack', !v.colBox && 'box'].filter(Boolean),
     statuses: isDefault ? null : v.statuses
   }]);
 };
@@ -2736,6 +2750,7 @@ function boxSelectHtml(item, ref, disabledAttr, inputBase) {
 }
 function renderItemRow(item, catIdx, itemIdx, cat, edit, readonly) {
   const stock = !window.catNoStock(cat);
+  const cols = window.catCols(cat);
   const status = item.status || 'Offen';
   const options = window.getCategoryStatuses(cat).slice();
   if (!options.includes(status)) options.push(status);
@@ -2765,12 +2780,12 @@ function renderItemRow(item, catIdx, itemIdx, cat, edit, readonly) {
     <td class="py-2.5 px-4 min-w-[11rem] text-slate-900 dark:text-slate-100" style="text-align:left"><div class="flex items-center gap-2"><div class="min-w-0 flex-1">${nameCell}</div>${cartBtn}</div></td>
     ${stock ? `<td class="py-2.5 px-2 text-center" style="text-align:center"><input type="text" inputmode="decimal" ${dF('bedarf')} value="${escapeHtml(qtyText(item.bedarf, item.einheit))}" onfocus="this.select()" onchange="window.setQty(${ref}, 'bedarf', this.value)" title="Zahl und Einheit, z. B. 12 Kartons" class="w-20 text-center ${inputBase} py-1 px-1 font-bold" /></td>` : ''}
     ${stock ? `<td class="py-2.5 px-2 text-center" style="text-align:center">${item.lagerAus ? `<span class="text-slate-400" title="Das Lager wird für diesen Artikel nicht geführt">–</span>${edit && window.canEditField('lagerAus') ? ` <button type="button" onclick="window.updateInventarItem(${ref}, 'lagerAus', false)" title="Lager wieder einblenden" class="ml-1 px-1.5 h-6 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">+ Lager</button>` : ''}` : `<input type="number" step="any" inputmode="decimal" ${dF('lager')} value="${Number(item.lager) || 0}" onchange="window.updateInventarItem(${ref}, 'lager', this.value)" class="w-16 text-center ${inputBase} py-1 px-1 font-black text-emerald-600 dark:text-emerald-400" />${edit && window.canEditField('lagerAus') ? ` <button type="button" onclick="window.updateInventarItem(${ref}, 'lagerAus', true)" title="Lager für diesen Artikel ausblenden" class="ml-1 w-6 h-6 rounded-md text-[11px] bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">⊘</button>` : ''}`}</td>` : ''}
-    <td class="py-2.5 px-2 text-center" style="text-align:center"><select ${dF('status')} onchange="window.updateInventarItem(${ref}, 'status', this.value)" class="w-full bg-white dark:bg-slate-950 border rounded-md py-1 px-2 text-xs focus:border-amber-500 focus:outline-none disabled:opacity-60 ${statusStyleClass(status)}">
+    ${cols.status ? `<td class="py-2.5 px-2 text-center" style="text-align:center"><select ${dF('status')} onchange="window.updateInventarItem(${ref}, 'status', this.value)" class="w-full bg-white dark:bg-slate-950 border rounded-md py-1 px-2 text-xs focus:border-amber-500 focus:outline-none disabled:opacity-60 ${statusStyleClass(status)}">
       ${options.map((s) => `<option value="${escapeHtml(s)}" ${s === status ? 'selected' : ''} class="bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100">${escapeHtml(s)}</option>`).join('')}
-    </select></td>
-    <td class="py-2.5 px-2 text-center" style="text-align:center"><input type="text" ${dF('wer')} value="${escapeHtml(item.wer || item.verantwortlich || '')}" placeholder="Name..." onchange="window.updateInventarItem(${ref}, 'wer', this.value)" class="w-full min-w-[7rem] ${inputBase} py-1 px-2 text-xs" /></td>
-    <td class="py-2.5 px-2 text-center" style="text-align:center"><input type="checkbox" ${dF('pack')} ${item.pack ? 'checked' : ''} onchange="window.updateInventarItem(${ref}, 'pack', this.checked)" class="w-4 h-4 accent-amber-500" /></td>
-    ${`<td class="py-2.5 px-2 text-center" style="text-align:center">${boxSelectHtml(item, ref, dF('box'), inputBase)}</td>`}
+    </select></td>` : ''}
+    ${cols.wer ? `<td class="py-2.5 px-2 text-center" style="text-align:center"><input type="text" ${dF('wer')} value="${escapeHtml(item.wer || item.verantwortlich || '')}" placeholder="Name..." onchange="window.updateInventarItem(${ref}, 'wer', this.value)" class="w-full min-w-[7rem] ${inputBase} py-1 px-2 text-xs" /></td>` : ''}
+    ${cols.pack ? `<td class="py-2.5 px-2 text-center" style="text-align:center"><input type="checkbox" ${dF('pack')} ${item.pack ? 'checked' : ''} onchange="window.updateInventarItem(${ref}, 'pack', this.checked)" class="w-4 h-4 accent-amber-500" /></td>` : ''}
+    ${cols.box ? `<td class="py-2.5 px-2 text-center" style="text-align:center">${boxSelectHtml(item, ref, dF('box'), inputBase)}</td>` : ''}
     ${actions}
   </tr>`;
 }
@@ -2833,10 +2848,7 @@ window.renderInventar = function () {
           <tr>
             <th class="py-3 px-4 min-w-[11rem] text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400" style="text-align:left">${escapeHtml(window.catItemLabel(cat))}</th>
             ${window.catNoStock(cat) ? '' : thCell('Bedarf', 'w-20') + thCell('Lager', 'w-20')}
-            ${thCell('Status', 'w-36')}
-            ${thCell('Verantwortlich', 'w-44')}
-            ${thCell('Eingepackt', 'w-24')}
-            ${thCell('Box', 'w-24')}
+            ${(() => { const c = window.catCols(cat); return (c.status ? thCell('Status', 'w-36') : '') + (c.wer ? thCell('Verantwortlich', 'w-44') : '') + (c.pack ? thCell('Eingepackt', 'w-24') : '') + (c.box ? thCell('Box', 'w-24') : ''); })()}
             ${edit ? thCell('Aktionen', 'w-28') : ''}
           </tr>
         </thead>
@@ -3118,50 +3130,89 @@ function renderEinkaufsliste() {
 }
 
 // --- Lagerbestand: nur Artikel, die wirklich auf Lager sind ---
+window.lagerFilter = window.lagerFilter || 'alle';
+window.setLagerFilter = function (f) { window.lagerFilter = f; renderLagerbestand(); };
+function lagerGroups() {
+  const groups = [];
+  window.inventarData.forEach((cat) => {
+    if (window.catNoStock(cat)) return;
+    const rows = [];
+    cat.items.forEach((item) => {
+      const have = Number(item.lager) || 0;
+      const need = Number(item.bedarf) || 0;
+      if (have <= 0 && need <= 0) return;
+      const miss = need > have ? round2(need - have) : 0;
+      rows.push({ item: item, have: have, need: need, miss: miss, state: have <= 0 ? 'leer' : (miss > 0 ? 'fehlt' : (need > 0 ? 'genug' : 'vorrat')) });
+    });
+    if (rows.length) groups.push({ cat: cat, rows: rows });
+  });
+  return groups;
+}
 function renderLagerbestand() {
   const box = document.getElementById('lagerbestandContainer');
   if (!box) return;
-  const rows = [];
-  window.inventarData.forEach((cat) => {
-    if (window.catNoStock(cat)) return;
-    cat.items.forEach((item) => {
-      if ((Number(item.lager) || 0) > 0) rows.push({ cat: cat, item: item });
-    });
-  });
-  setText('lagerCount', rows.length + ' Artikel auf Lager');
-  if (!rows.length) {
+  const groups = lagerGroups();
+  const all = [].concat(...groups.map((g) => g.rows));
+  const cnt = { genug: 0, fehlt: 0, leer: 0, vorrat: 0 };
+  all.forEach((r) => { cnt[r.state]++; });
+  const onStock = all.filter((r) => r.have > 0).length;
+  setText('lagerCount', onStock + ' Artikel auf Lager');
+  if (!all.length) {
     box.innerHTML = emptyHtml('lager', 'Noch nichts auf Lager', 'Trage im Inventar bei „Lager“ ein, was ihr habt, dann erscheint es hier.');
     return;
   }
-  box.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-xs">
-    <thead class="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-      <tr>
-        <th class="${THS}" style="text-align:left">Kategorie</th>
-        <th class="${THS} min-w-[10rem]" style="text-align:left">Gegenstand</th>
-        <th class="${THS}" style="text-align:center">Bedarf</th>
-        <th class="${THS}" style="text-align:center">Vorhanden</th>
-        <th class="${THS}" style="text-align:center">Status</th>
-        <th class="${THS}" style="text-align:center">Box</th>
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-200 dark:divide-slate-800/60">
-    ${rows.map((r) => {
-      const need = Number(r.item.bedarf) || 0;
-      const have = Number(r.item.lager) || 0;
-      const enough = have >= need;
-      return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-        <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300" style="text-align:left">${escapeHtml(r.cat.title)}</td>
-        <td class="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100" style="text-align:left">${escapeHtml(r.item.name)}</td>
-        <td class="py-2.5 px-3 font-bold text-amber-600 dark:text-amber-400" style="text-align:center">${escapeHtml(fmtQty(need, r.item.einheit))}</td>
-        <td class="py-2.5 px-3 font-black text-emerald-600 dark:text-emerald-400" style="text-align:center">${escapeHtml(fmtQty(have, r.item.einheit))}</td>
-        <td class="py-2.5 px-3" style="text-align:center">${enough
-          ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">Ausreichend</span>'
-          : `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">Zu wenig (fehlt ${escapeHtml(fmtQty(round2(need - have), r.item.einheit))})</span>`}</td>
-        <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300" style="text-align:center">${escapeHtml(r.item.box || '–')}</td>
-      </tr>`;
-    }).join('')}
-    </tbody></table></div>`;
+  const f = window.lagerFilter;
+  const tile = (key, label, n, cls) => `<button type="button" onclick="window.setLagerFilter('${key}')" class="text-left p-3 rounded-xl border ${f === key ? 'ring-2 ring-sky-500 ' : ''}${cls} transition"><div class="text-2xl font-black leading-none">${n}</div><div class="text-[11px] font-bold uppercase tracking-wide mt-1">${label}</div></button>`;
+  const tiles = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4">
+    ${tile('alle', 'Alle', all.length, 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200')}
+    ${tile('genug', 'Reicht', cnt.genug + cnt.vorrat, 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-400')}
+    ${tile('fehlt', 'Zu wenig', cnt.fehlt, 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400')}
+    ${tile('leer', 'Nichts da', cnt.leer, 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400')}
+  </div>`;
+  const match = (r) => f === 'alle' || (f === 'genug' && (r.state === 'genug' || r.state === 'vorrat')) || f === r.state;
+  const chip = (r) => {
+    const u = r.item.einheit;
+    if (r.state === 'genug') return '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">✓ Reicht</span>';
+    if (r.state === 'vorrat') return '<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-300 border border-slate-400/30">Vorrat</span>';
+    if (r.state === 'leer') return `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/30">Nichts da · ${escapeHtml(fmtQty(r.need, u))} nötig</span>`;
+    return `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">Fehlt ${escapeHtml(fmtQty(r.miss, u))}</span>`;
+  };
+  const bar = (r) => {
+    if (r.need <= 0) return '';
+    const pct = Math.min(100, Math.round((r.have / r.need) * 100));
+    const col = r.state === 'genug' ? 'bg-emerald-500' : (r.state === 'leer' ? 'bg-rose-500' : 'bg-amber-500');
+    return `<div class="h-1.5 w-24 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-1 mx-auto"><div class="h-full ${col}" style="width:${pct}%"></div></div>`;
+  };
+  let body = '';
+  groups.forEach((g) => {
+    const rows = g.rows.filter(match);
+    if (!rows.length) return;
+    body += `<div class="border-t border-slate-200 dark:border-slate-800">
+      <div class="px-4 py-2 bg-slate-100 dark:bg-slate-800/70 text-[11px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-400">${escapeHtml(g.cat.title)} <span class="font-semibold text-slate-500">· ${rows.length}</span></div>
+      <table class="w-full text-xs"><thead><tr>
+        <th class="${THS}" style="text-align:left">Gegenstand</th>
+        <th class="${THS} w-28" style="text-align:center">Vorhanden / Bedarf</th>
+        <th class="${THS} w-44" style="text-align:center">Status</th>
+        <th class="${THS} w-28" style="text-align:center">Box</th>
+      </tr></thead><tbody class="divide-y divide-slate-200 dark:divide-slate-800/60">
+      ${rows.map((r) => `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+        <td data-label="Gegenstand" class="py-2.5 px-3 font-bold text-slate-900 dark:text-slate-100" style="text-align:left">${escapeHtml(r.item.name)}</td>
+        <td data-label="Vorhanden / Bedarf" class="py-2.5 px-3" style="text-align:center"><span class="font-black text-slate-900 dark:text-slate-100">${escapeHtml(fmtQty(r.have, r.item.einheit))}</span>${r.need > 0 ? `<span class="text-slate-400"> von ${escapeHtml(fmtQty(r.need, r.item.einheit))}</span>` : ''}${bar(r)}</td>
+        <td data-label="Status" class="py-2.5 px-3" style="text-align:center">${chip(r)}</td>
+        <td data-label="Box" class="py-2.5 px-3 text-slate-600 dark:text-slate-300" style="text-align:center">${escapeHtml(r.item.box || '–')}</td>
+      </tr>`).join('')}
+      </tbody></table></div>`;
+  });
+  box.innerHTML = tiles + (body || '<div class="p-8 text-center text-slate-500 dark:text-slate-400 text-xs border-t border-slate-200 dark:border-slate-800">Nichts in dieser Auswahl.</div>');
 }
+window.printLagerbestand = function () {
+  const groups = lagerGroups();
+  if (!groups.length) { notify('Es gibt nichts zu exportieren.'); return; }
+  const lab = { genug: 'Reicht', vorrat: 'Vorrat', fehlt: 'Zu wenig', leer: 'Nichts da' };
+  const rows = [];
+  groups.forEach((g) => g.rows.forEach((r) => rows.push(`<tr><td>${escapeHtml(g.cat.title)}</td><td>${escapeHtml(r.item.name)}</td><td>${escapeHtml(fmtQty(r.need, r.item.einheit))}</td><td>${escapeHtml(fmtQty(r.have, r.item.einheit))}</td><td>${escapeHtml(lab[r.state] + (r.miss ? ' (fehlt ' + fmtQty(r.miss, r.item.einheit) + ')' : (r.state === 'leer' ? ' (fehlt ' + fmtQty(r.need, r.item.einheit) + ')' : '')))}</td><td>${escapeHtml(r.item.box || '')}</td></tr>`)));
+  window.printHtml(`<h1>Lagerbestand Weihnachtsmarkt</h1><h2>Lagerbestand</h2><table><tr><th>Kategorie</th><th>Gegenstand</th><th>Bedarf</th><th>Vorhanden</th><th>Status</th><th>Box</th></tr>${rows.join('')}</table>`, 'Lagerbestand_Weihnachtsmarkt');
+};
 
 // ------------------------------------------
 // STROM & VERKABELUNG: Karten per Drag & Drop auf "Stecker" ziehen, alles wird verrechnet
@@ -3641,11 +3692,7 @@ window.initStromDnd = initStromDnd;
 function normBox(name) {
   return boxKey(name);
 }
-function renderBoxen() {
-  const grid = document.getElementById('boxOverviewGrid');
-  if (!grid) return;
-  const canEditBox = window.can('boxen.edit');
-  const canDelBox = window.can('boxen.delete');
+function boxGroups() {
   const boxes = boxStore.items().map((d) => ({ id: d.id, name: d.name, desc: d.desc, items: [] }));
   const unknown = {};
   window.inventarData.forEach((cat) => {
@@ -3654,19 +3701,66 @@ function renderBoxen() {
       if (!key) return;
       let target = boxes.find((b) => normBox(b.name) === key);
       if (!target) target = unknown[key] || (unknown[key] = { id: null, name: String(item.box).trim(), desc: '', items: [] });
-      target.items.push(item.name);
+      target.items.push({ name: item.name, qty: (!window.catNoStock(cat) && Number(item.bedarf) > 0) ? fmtQty(Number(item.bedarf), item.einheit) : '', pack: !!item.pack, cat: cat.title });
     });
   });
-  const all = boxes.concat(Object.keys(unknown).map((k) => unknown[k]));
-  grid.innerHTML = all.map((b) => `<div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-      <div class="flex items-start justify-between gap-2">
-        <div><h3 class="font-black text-sm text-purple-600 dark:text-purple-400">📦 ${escapeHtml(b.name)}</h3>
-        ${b.desc ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(b.desc)}</p>` : ''}</div>
-        ${b.id && (canEditBox || canDelBox) ? `<span class="flex gap-1">${canEditBox ? `<button onclick="window.openBoxModal('${escapeHtml(b.id)}')" class="p-1 text-xs bg-slate-200 dark:bg-slate-800 rounded">✏️</button>` : ''}${canDelBox ? `<button onclick="window.deleteBox('${escapeHtml(b.id)}')" class="p-1 text-xs bg-rose-500/20 text-rose-500 rounded">🗑️</button>` : ''}</span>` : ''}
-      </div>
-      <ul class="text-xs text-slate-700 dark:text-slate-300 list-disc pl-4 space-y-0.5">${b.items.map((n) => `<li>${escapeHtml(n)}</li>`).join('') || '<li class="list-none text-slate-400">Noch leer</li>'}</ul>
-    </div>`).join('') || emptyHtml('boxen', 'Noch keine Boxen', 'Trage im Inventar bei „Box“ einen Namen ein oder lege eine neue Box an.');
+  return boxes.concat(Object.keys(unknown).map((k) => unknown[k]));
 }
+function renderBoxen() {
+  const grid = document.getElementById('boxOverviewGrid');
+  if (!grid) return;
+  const canEditBox = window.can('boxen.edit');
+  const canDelBox = window.can('boxen.delete');
+  const all = boxGroups();
+  grid.innerHTML = all.map((b) => {
+    const packed = b.items.filter((i) => i.pack).length;
+    const pct = b.items.length ? Math.round(packed / b.items.length * 100) : 0;
+    return `<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+      <div class="px-4 py-3 bg-purple-500/10 border-b border-purple-500/20 flex items-start justify-between gap-2">
+        <div class="min-w-0"><h3 class="font-black text-sm text-purple-700 dark:text-purple-300 truncate">📦 ${escapeHtml(b.name)}</h3>
+        ${b.desc ? `<p class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(b.desc)}</p>` : ''}</div>
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/70 dark:bg-slate-800 border border-purple-500/30 text-purple-700 dark:text-purple-300">${b.items.length} Teile</span>
+          ${b.id && canEditBox ? `<button onclick="window.openBoxModal('${escapeHtml(b.id)}')" class="p-1 text-xs bg-slate-200 dark:bg-slate-800 rounded">✏️</button>` : ''}${b.id && canDelBox ? `<button onclick="window.deleteBox('${escapeHtml(b.id)}')" class="p-1 text-xs bg-rose-500/20 text-rose-500 rounded">🗑️</button>` : ''}
+        </div>
+      </div>
+      ${b.items.length ? `<div class="px-4 pt-2"><div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div><div class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">${packed} von ${b.items.length} eingepackt</div></div>` : ''}
+      <ul class="p-4 text-xs text-slate-700 dark:text-slate-300 space-y-1 flex-1">${b.items.map((i) => `<li class="flex items-center gap-2"><span class="${i.pack ? 'text-emerald-500' : 'text-slate-300 dark:text-slate-600'}">${i.pack ? '☑' : '☐'}</span><span class="flex-1">${escapeHtml(i.name)}</span>${i.qty ? `<span class="text-slate-400">${escapeHtml(i.qty)}</span>` : ''}</li>`).join('') || '<li class="text-slate-400">Noch leer</li>'}</ul>
+    </div>`;
+  }).join('') || emptyHtml('boxen', 'Noch keine Boxen', 'Trage im Inventar bei „Box“ einen Namen ein oder lege eine neue Box an.');
+}
+window.printBoxen = function () {
+  const all = boxGroups();
+  if (!all.length) { notify('Es gibt nichts zu exportieren.'); return; }
+  const rows = [];
+  all.forEach((b) => {
+    const head = b.name + (b.desc ? ' – ' + b.desc : '');
+    if (!b.items.length) rows.push(`<tr><td>${escapeHtml(head)}</td><td>(leer)</td><td></td><td></td><td></td></tr>`);
+    b.items.forEach((i, n) => rows.push(`<tr><td>${n === 0 ? escapeHtml(head) : ''}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.qty)}</td><td>${escapeHtml(i.cat)}</td><td>${i.pack ? '☑' : '☐'}</td></tr>`));
+  });
+  window.printHtml(`<h1>Boxenübersicht Weihnachtsmarkt</h1><h2>Boxen</h2><table><tr><th>Box</th><th>Gegenstand</th><th>Menge</th><th>Kategorie</th><th>Eingepackt</th></tr>${rows.join('')}</table>`, 'Boxenuebersicht_Weihnachtsmarkt');
+};
+window.printInventar = function () {
+  if (!Array.isArray(window.inventarData) || !window.inventarData.length) { notify('Es gibt nichts zu exportieren.'); return; }
+  let html = '<h1>Inventar Weihnachtsmarkt</h1>';
+  window.inventarData.forEach((cat) => {
+    if (!cat.items.length) return;
+    const stock = !window.catNoStock(cat);
+    const c = window.catCols(cat);
+    const head = [window.catItemLabel(cat)].concat(stock ? ['Bedarf', 'Lager'] : [], c.status ? ['Status'] : [], c.wer ? ['Verantwortlich'] : [], c.pack ? ['Eingepackt'] : [], c.box ? ['Box'] : []);
+    const rows = cat.items.map((it) => {
+      const cells = [it.name + (it.sub ? ' (' + it.sub + ')' : '')];
+      if (stock) cells.push(qtyText(it.bedarf, it.einheit), it.lagerAus ? '–' : qtyText(it.lager, it.einheit));
+      if (c.status) cells.push(it.status || 'Offen');
+      if (c.wer) cells.push(it.wer || it.verantwortlich || '');
+      if (c.pack) cells.push(it.pack ? '☑' : '☐');
+      if (c.box) cells.push(it.box || '');
+      return '<tr>' + cells.map((x) => `<td>${escapeHtml(String(x))}</td>`).join('') + '</tr>';
+    });
+    html += `<h2>${escapeHtml(cat.title.replace(/[\u{1F000}-\u{1FFFF}☀-➿️]/gu, '').trim() || 'Kategorie')}</h2><table><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>${rows.join('')}</table>`;
+  });
+  window.printHtml(html, 'Inventar_Weihnachtsmarkt');
+};
 // Alte Eintraege wie "3" werden einmal zu "Box 3" (gleiche Box, sauberer Name)
 window.migrateBoxValues = function () {
   if (localStorage.getItem('boxMigrated1') === '1' || !window.canEditField('box')) return;
@@ -6664,12 +6758,20 @@ window.addTeigPlatz = function (day, dir) {
 // Pro Tag ein A4-Blatt: Logo links, Vereinsname und Titel rechts (wie die Sheets-Vorlage),  "Unterstützung vor Ort" als Tabelle (Zeit, Name, Aufsicht) ohne Kopfzeile,
 // darunter "Waffelteig" in zwei Spalten. Raster mit vier Spalten: Zeit = 1, Name = 2 und 3, Aufsicht = 4; Teig = 1+2 und 3+4.
 const AUSHANG_XLSX_WIDTHS = [16.5, 28.7, 28.7, 16.5];
+// Titel immer "Samstag, 28.11.2026" (Wochentag zuerst, dann Datum); eine Eingabe mit Datum vorn wird umgedreht
+function aushangTitle(day, text) {
+  const t = String(text || '').trim();
+  const m = t.match(/^(\d{1,2}\.\s?\d{1,2}\.(?:\s?\d{2,4})?)[\s,]+([^\d\s][^\d]*)$/);
+  if (m) return m[2].trim() + ', ' + m[1];
+  if (/\d/.test(t)) return t;
+  return (t || AUSHANG_TAGE[day]) + ', ' + AUSHANG_DATUM[day];
+}
 function aushangSheet(day) {
   const d = aushangDay(day);
   const pt = 2.835; // Punkt je Millimeter
   const nTeigRows = Math.ceil(d.teige.length / 2);
   // Kopf wie in der Vorlage: Logo links, Vereinsname und Titel rechtsbuendig (Zeilen 40 + 32 + 8 Punkt)
-  const rows = [{ h: 40, cells: [{ t: 'Schwimmgemeinschaft Barnstorf e.V.', span: 4, s: 'h1' }] }, { h: 32, cells: [{ t: /\d/.test(d.meta.dateText || '') ? d.meta.dateText : AUSHANG_DATUM[day] + ' ' + (d.meta.dateText || AUSHANG_TAGE[day]), span: 4, s: 'h2' }] }, { h: 8, cells: [] }];
+  const rows = [{ h: 40, cells: [{ t: 'Schwimmgemeinschaft Barnstorf e.V.', span: 4, s: 'h1' }] }, { h: 32, cells: [{ t: aushangTitle(day, d.meta.dateText), span: 4, s: 'h2' }] }, { h: 8, cells: [] }];
   // Zeilenhoehe so waehlen, dass die Tabellen die A4-Seite bis unten ausfuellen (Seitenhoehe abzgl. Rand und Reserve)
   const fix = 80 + (d.slots.length ? 24 + 8 + 20 + 14 : 0) + (d.teige.length ? 24 + 8 : 0);
   const units = d.slots.length + nTeigRows * 0.53;
