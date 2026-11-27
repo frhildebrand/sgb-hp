@@ -3735,10 +3735,10 @@ window.printBoxen = function () {
   const rows = [];
   all.forEach((b) => {
     const head = b.name + (b.desc ? ' – ' + b.desc : '');
-    if (!b.items.length) rows.push(`<tr><td>${escapeHtml(head)}</td><td>(leer)</td><td></td><td></td><td></td></tr>`);
-    b.items.forEach((i, n) => rows.push(`<tr><td>${n === 0 ? escapeHtml(head) : ''}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.qty)}</td><td>${escapeHtml(i.cat)}</td><td>${i.pack ? '☑' : '☐'}</td></tr>`));
+    if (!b.items.length) rows.push(`<tr><td>${escapeHtml(head)}</td><td>(leer)</td><td></td><td></td></tr>`);
+    b.items.forEach((i, n) => rows.push(`<tr><td>${n === 0 ? escapeHtml(head) : ''}</td><td>${escapeHtml(i.name)}</td><td>${escapeHtml(i.qty)}</td><td>${i.pack ? '☑' : '☐'}</td></tr>`));
   });
-  window.printHtml(`<h1>Boxenübersicht Weihnachtsmarkt</h1><h2>Boxen</h2><table><tr><th>Box</th><th>Gegenstand</th><th>Menge</th><th>Kategorie</th><th>Eingepackt</th></tr>${rows.join('')}</table>`, 'Boxenuebersicht_Weihnachtsmarkt');
+  window.printHtml(`<h1>Boxenübersicht Weihnachtsmarkt</h1><h2>Boxen</h2><table><tr><th>Box</th><th>Gegenstand</th><th>Menge</th><th>Eingepackt</th></tr>${rows.join('')}</table>`, 'Boxenuebersicht_Weihnachtsmarkt');
 };
 window.printInventar = function () {
   if (!Array.isArray(window.inventarData) || !window.inventarData.length) { notify('Es gibt nichts zu exportieren.'); return; }
