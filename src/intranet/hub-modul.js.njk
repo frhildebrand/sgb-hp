@@ -185,6 +185,7 @@ templateEngineOverride: false
   }
   function listHtml(t) {
     var all = items(t.coll);
+    if (t.scope) all = all.filter(t.scope);
     if (t.sortBy) { var k = t.sortBy.k, dir = t.sortBy.dir || 1; all.sort(function (a, b) { return String(a[k] || '') < String(b[k] || '') ? -dir : String(a[k] || '') > String(b[k] || '') ? dir : 0; }); }
     var list = all.filter(function (it) { return matchQ(it, t) && (!t.filter || t.filter(it, S.filter)); });
     var canEdit = anyCan(t.edit); var canAdd = anyCan(t.add || t.edit); var canDel = anyCan(t.del || t.edit); var canPrint = anyCan(t.print);
@@ -506,7 +507,7 @@ templateEngineOverride: false
     if (t && (a === 'up' || a === 'down')) { move(t, c.id, a === 'up' ? -1 : 1); return; }
     if (t && a === 'xlsxitem') { var xit = find(t.coll, c.id); if (xit && t.xlsxItem) t.xlsxItem(xit, api); return; }
     if (t && a === 'print') { var pit = find(t.coll, c.id); if (pit && t.printItem) { var pd = t.printItem(pit, api); printDoc(pd.title, pd.body, pd.opts); } return; }
-    if (t && a === 'printall' && t.xlsxAll) { t.xlsxAll(items(t.coll), api); return; }
+    if (t && a === 'printall' && t.xlsxAll) { t.xlsxAll(t.scope ? items(t.coll).filter(t.scope) : items(t.coll), api); return; }
     if (t && a === 'printall') { var pa = t.printAll(items(t.coll), api); printDoc(pa.title, pa.body, pa.opts); return; }
     var handler = (t && t.actions && t.actions[a]) || (def.actions && def.actions[a]);
     if (handler) { handler(c.id ? find(t && t.coll ? t.coll : (def.colls || [])[0], c.id) : null, el, ev, c); return; }
