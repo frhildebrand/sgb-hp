@@ -1,0 +1,70 @@
+---
+layout: base.njk
+heading: Wunschliste
+permalink: /wunschliste/index.html
+eleventyExcludeFromCollections: true
+---
+{%- set wl = wunschliste -%}
+
+<div class="container">
+  <section class="section">
+    <h1 class="title is-1 has-text-centered">{{ wl.titel or "Unsere Wunschliste" }}</h1>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <p class="is-size-5 has-text-centered mb-5">{{ wl.einleitung }}</p>
+        {% if wl.kontakt %}
+          <p class="has-text-centered mb-4">
+            <a class="button is-link" href="mailto:{{ wl.kontakt }}?subject=Wunschliste%20SG%20Barnstorf">
+              <span class="icon"><i class="fas fa-envelope"></i></span><span>Wir möchten helfen</span>
+            </a>
+          </p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="wlListe"><p class="has-text-centered has-text-grey mt-6">Die Liste wird geladen …</p></div>
+
+    {% if wl.hinweis %}<p class="has-text-centered has-text-grey is-size-7 mt-6">{{ wl.hinweis }}</p>{% endif %}
+  </section>
+</div>
+
+<script src="/intranet/js/hub-config.js"></script>
+<script>
+  // Aktuelle Einträge aus dem Intranet (Material → Wunschliste) laden. Klappt das nicht, bleibt die Liste von oben stehen.
+  (function () {
+    // Nicht in Suchmaschinen aufnehmen (nur per Link erreichbar)
+    var rb = document.createElement("meta"); rb.name = "robots"; rb.content = "noindex"; document.head.appendChild(rb);
+    var box = document.getElementById("wlListe");
+    if (!box) return;
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    function num(v) { var n = Number(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) ? n : 0; }
+    function has(v) { return v !== null && v !== undefined && v !== ""; }
+    function euro(v) { return num(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
+    function url(u) { u = String(u || "").trim(); return /^(https?:\/\/|\/(?!\/))[^\s"'<>]+$/i.test(u) ? u : ""; }
+    function img(u) { u = url(u); var m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/); return m ? "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w400" : u; }
+    function card(it) {
+      var g = has(it.gesamt) ? num(it.gesamt) : num(it.anzahl) * num(it.preis), fin = it.status === "Gekauft" || it.finanziert, b = img(it.bild), l = url(it.link);
+      return '<div class="column is-6-tablet is-4-desktop"><div class="card" style="height:100%;display:flex;flex-direction:column;' + (fin ? "opacity:.75;" : "") + '">' +
+        '<div class="card-image" style="background:#eef4f8;height:180px;display:flex;align-items:center;justify-content:center;overflow:hidden">' + (b ? '<img src="' + esc(b) + '" alt="' + esc(it.title) + '" loading="lazy" style="max-height:180px;max-width:100%;object-fit:contain">' : '<img src="/images/sgb-hai.svg" alt="" style="height:90px;opacity:.25">') + "</div>" +
+        '<div class="card-content" style="flex:1"><p class="title is-5 mb-2">' + esc(it.title) + "</p>" +
+        (fin ? '<span class="tag is-success mb-2">Schon finanziert' + (it.sponsor ? " – danke an " + esc(it.sponsor) + "!" : "") + "</span>" : "") +
+        '<p class="mb-2">' + (num(it.anzahl) ? esc(it.anzahl) + " × " : "") + (has(it.preis) ? euro(it.preis) : "Preis noch offen") + (g ? "<br><strong>Gesamt " + euro(g) + "</strong>" : "") + "</p>" +
+        (it.bemerkung ? '<p class="is-size-6 has-text-grey-dark">' + esc(it.bemerkung).replace(/\n/g, "<br>") + "</p>" : "") + "</div>" +
+        (l ? '<footer class="card-footer"><a class="card-footer-item" href="' + esc(l) + '" target="_blank" rel="noopener"><span class="icon"><i class="fas fa-arrow-up-right-from-square"></i></span><span>Zum Artikel</span></a></footer>' : "") + "</div></div>";
+    }
+    function show(items) {
+      var kats = [], by = {};
+      items.forEach(function (it) { var k = it.kategorie || "Sonstiges"; if (!by[k]) { by[k] = []; kats.push(k); } by[k].push(it); });
+      kats.sort(function (a, b) { return a.localeCompare(b, "de"); });
+      box.innerHTML = kats.map(function (k) { return '<h2 class="title is-3 mt-6 mb-4">' + esc(k) + '</h2><div class="columns is-multiline">' + by[k].map(card).join("") + "</div>"; }).join("");
+    }
+    // Startliste aus der Website (falls das Intranet nicht antwortet oder noch leer ist)
+    function fallback() {
+      return fetch("/wunschliste/daten.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+        show((d.eintraege || []).map(function (x) { return { title: x.name, kategorie: x.kategorie, anzahl: x.anzahl, preis: x.preis, gesamt: x.gesamt, bild: x.bild, link: x.link, bemerkung: x.bemerkung, status: x.status === "finanziert" ? "Gekauft" : "", sponsor: x.sponsor }; }));
+      }).catch(function () { box.innerHTML = '<p class="has-text-centered">Die Liste konnte gerade nicht geladen werden.</p>'; });
+    }
+    var api = window.HUB_API ? fetch(window.HUB_API + "?action=wunschliste", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : Promise.resolve(null);
+    api.then(function (r) { if (r && r.status === "success" && Array.isArray(r.items) && r.items.length) show(r.items); else fallback(); });
+  })();
+</script>
