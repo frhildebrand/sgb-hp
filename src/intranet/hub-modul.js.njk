@@ -477,7 +477,7 @@ templateEngineOverride: false
     return { id: id, card: card };
   }
   function move(t, id, dir) {
-    var l = items(t.coll); var i = -1; l.forEach(function (x, n) { if (x.id === id) i = n; });
+    var l = items(t.coll); if (t.scope) l = l.filter(t.scope); var i = -1; l.forEach(function (x, n) { if (x.id === id) i = n; });
     var j = i + dir; if (i < 0 || j < 0 || j >= l.length) return;
     var tmp = l[i]; l[i] = l[j]; l[j] = tmp;
     op({ op: 'order', coll: t.coll, ids: l.map(function (x) { return x.id; }) });

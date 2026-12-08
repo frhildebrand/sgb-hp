@@ -818,23 +818,24 @@ templateEngineOverride: false
           }
         } },
       { id: 'wunsch', label: 'Wunschliste', coll: 'material', scope: function (it) { return !!it.wunsch; }, view: ['material.view'], edit: ['material.edit'], add: ['material.edit', 'material.anlegen'], del: ['material.edit', 'material.loeschen'], print: ['material.print'], addLabel: 'Neuer Wunsch', search: ['title', 'kategorie', 'von', 'bemerkung', 'sponsor'],
-        hint: 'Was der Verein anschaffen könnte, mit Anzahl, Preis, Bild und Link. Alles mit Häkchen „öffentlich“ erscheint auf <a href="/wunschliste/" target="_blank" rel="noopener">sgbarnstorf.de/wunschliste</a> (ohne „vorgeschlagen von“). Den Gesamtpreis rechnet die Seite aus Anzahl × Preis pro Stück; bei Rabatt trägst du ihn selbst ein. Ist etwas gekauft, übernimmst du es mit einem Tipp in die Gegenstände.',
-        sortBy: { k: 'kategorie', dir: 1 },
+        hint: 'Was der Verein anschaffen könnte, mit Anzahl, Preis, Bild und Link. Alles mit Häkchen „öffentlich“ erscheint auf <a href="/wunschliste/" target="_blank" rel="noopener">sgbarnstorf.de/wunschliste</a> (ohne „vorgeschlagen von“). Den Gesamtpreis rechnet die Seite aus Anzahl × Preis pro Stück; bei Rabatt trägst du ihn selbst ein. Mit ⬆️/⬇️ legst du die Priorität fest: oben = am wichtigsten, so erscheint es auch auf der Seite. Ist etwas gekauft, übernimmst du es mit einem Tipp in die Gegenstände.',
+        manual: true,
         filter: function (it, f) { return (!f.wst || (it.status || 'Idee') === f.wst) && (!f.wkat || (it.kategorie || 'Ohne Kategorie') === f.wkat); },
         summary: function (all) {
           var cnt = {}; WST.forEach(function (x) { cnt[x[0]] = 0; }); all.forEach(function (x) { cnt[x.status || 'Idee'] = (cnt[x.status || 'Idee'] || 0) + 1; });
           var vis = all.filter(function (it) { return (!M.S.filter.wst || (it.status || 'Idee') === M.S.filter.wst) && (!M.S.filter.wkat || (it.kategorie || 'Ohne Kategorie') === M.S.filter.wkat); });
           var sum = vis.reduce(function (s, x) { return s + wGes(x); }, 0), open = vis.filter(function (x) { return !wGes(x); }).length;
           var ks = {}; all.forEach(function (x) { ks[x.kategorie || 'Ohne Kategorie'] = 1; }); ks = Object.keys(ks).sort(function (p, q) { return p.localeCompare(q, 'de'); });
-          if (!all.length && M.anyCan(['material.edit', 'material.anlegen'])) return '<div class="m-chips"><button type="button" class="m-chip" data-ma="wseed">📥 Startliste übernehmen (Vorschläge aus dem Trainerteam)</button></div>';
-          return '<div class="m-chips">' + WST.map(function (x) { return '<button type="button" class="m-chip' + (M.S.filter.wst === x[0] ? ' on' : '') + '" data-ma="wstf" data-k="' + esc(x[0]) + '">' + esc(x[0]) + ' (' + (cnt[x[0]] || 0) + ')</button>'; }).join('') + '</div>' +
+          var seedB = M.anyCan(['material.edit', 'material.anlegen']) ? '<button type="button" class="m-chip" data-ma="wseed">📥 Startliste übernehmen</button>' : '';
+          if (!all.length) return seedB ? '<div class="m-chips">' + seedB + '</div>' : '';
+          return '<div class="m-chips">' + WST.map(function (x) { return '<button type="button" class="m-chip' + (M.S.filter.wst === x[0] ? ' on' : '') + '" data-ma="wstf" data-k="' + esc(x[0]) + '">' + esc(x[0]) + ' (' + (cnt[x[0]] || 0) + ')</button>'; }).join('') + seedB + '</div>' +
             (ks.length > 1 ? '<div class="m-chips">' + ks.map(function (k) { return '<button type="button" class="m-chip' + (M.S.filter.wkat === k ? ' on' : '') + '" data-ma="wkatf" data-k="' + esc(k) + '">' + esc(k) + '</button>'; }).join('') + '</div>' : '') +
             (all.length ? '<div class="mb-hint"><b>Summe' + (M.S.filter.wst || M.S.filter.wkat ? ' (gefiltert)' : '') + ': ' + M.euro(sum) + '</b> · ' + vis.length + ' Einträge' + (open ? ' · ' + open + ' ohne Preis' : '') + '</div>' : '');
         },
         fields: [{ k: 'title', t: 'text', label: 'Name', req: true, ph: 'z. B. Beachflag mit Logo' }, { k: 'anzahl', t: 'num', label: 'Anzahl' }, { k: 'preis', t: 'num', label: 'Preis pro Stück (€)' }, { k: 'gesamt', t: 'num', label: 'Gesamtpreis (€, optional)' },
           { k: 'link', t: 'text', label: 'Link zum Artikel', ph: 'https://…' }, { k: 'bild', t: 'text', label: 'Bild (Adresse des Bildes)', ph: 'https://…/bild.jpg' },
           { k: 'kategorie', t: 'text', label: 'Kategorie', ph: 'z. B. Training, Wettkampfgruppe, Weihnachtsmarkt', list: 'wKatList' }, { k: 'von', t: 'text', label: 'Vorgeschlagen von', person: true },
-          { k: 'status', t: 'sel', label: 'Stand', opts: WST.map(function (x) { return x[0]; }) }, { k: 'oeffentlich', t: 'chk', label: 'Auf der öffentlichen Wunschliste zeigen' }, { k: 'sponsor', t: 'text', label: 'Sponsor / Finanzierung (optional)' }, { k: 'bemerkung', t: 'area', label: 'Bemerkungen', rows: 3, hint: 'Gesamtpreis leer lassen, dann gilt Anzahl × Preis pro Stück. Bild: im Shop auf das Bild tippen bzw. rechtsklicken, „Bildadresse kopieren“ und hier einfügen.' }],
+          { k: 'status', t: 'sel', label: 'Stand', opts: WST.map(function (x) { return x[0]; }) }, { k: 'oeffentlich', t: 'chk', label: 'Auf der öffentlichen Wunschliste zeigen' }, { k: 'sponsor', t: 'text', label: 'Sponsor / Finanzierung (optional)' }, { k: 'bemerkung', t: 'area', label: 'Bemerkungen', rows: 3, hint: 'Gesamtpreis leer lassen, dann gilt Anzahl × Preis pro Stück. Bild: nach dem Speichern mit „📷 Bild hochladen“ ein Foto wählen, oder hier eine Bildadresse aus dem Shop einfügen.' }],
         newItem: function () { setTimeout(wKatList, 30); return { wunsch: true, oeffentlich: true, anzahl: 1, status: 'Idee', von: me(), loans: [] }; },
         prep: function (it) { setTimeout(wKatList, 30); return it; },
         beforeSave: function (it) {
@@ -851,14 +852,40 @@ templateEngineOverride: false
           var canE = M.anyCan(['material.edit']);
           return { title: it.title, badges: M.badge(st[0], st[1]) + (it.oeffentlich === false ? M.badge('nur intern', 'gray') : ''), sub: [esc(it.kategorie || ''), (n ? n + '×' : ''), g ? M.euro(g) : 'Preis offen'].filter(Boolean).join(' · '), body: body,
             row: img ? '<img src="' + esc(img) + '" alt="" loading="lazy" style="width:44px;height:44px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #e5e7eb">' : '',
-            buttons: canE ? WST.filter(function (x) { return x[0] !== (it.status || 'Idee'); }).map(function (x) { return '<button type="button" class="wm-btn" data-ma="wset" data-k="' + esc(x[0]) + '">→ ' + esc(x[0]) + '</button>'; }).join('') + ((it.status === 'Gekauft') && M.anyCan(['material.edit', 'material.anlegen']) ? '<button type="button" class="wm-btn" data-ma="wtake">📦 In Gegenstände übernehmen</button>' : '') : '',
+            buttons: canE ? '<button type="button" class="wm-btn" data-ma="wbild">📷 ' + (img ? 'Bild ändern' : 'Bild hochladen') + '</button>' + WST.filter(function (x) { return x[0] !== (it.status || 'Idee'); }).map(function (x) { return '<button type="button" class="wm-btn" data-ma="wset" data-k="' + esc(x[0]) + '">→ ' + esc(x[0]) + '</button>'; }).join('') + ((it.status === 'Gekauft') && M.anyCan(['material.edit', 'material.anlegen']) ? '<button type="button" class="wm-btn" data-ma="wtake">📦 In Gegenstände übernehmen</button>' : '') : '',
             dim: it.status === 'Gekauft' };
         },
         actions: {
+          wbild: function (it) {
+            if (!it) return;
+            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+            inp.onchange = function () {
+              var file = inp.files && inp.files[0]; if (!file) return;
+              M.toast('Bild wird hochgeladen …');
+              var fr = new FileReader();
+              fr.onload = function () {
+                var im = new Image();
+                im.onload = function () {
+                  var mx = 1200, sc = Math.min(1, mx / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+                  cv.width = Math.round(im.width * sc); cv.height = Math.round(im.height * sc);
+                  var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+                  M.SH.post({ action: 'wunschBild', token: M.SH.token(), name: it.title || 'Wunsch', data: cv.toDataURL('image/jpeg', 0.85) }).then(function (r) {
+                    if (!r || r.status !== 'success' || !/^https:\/\//.test(r.url || '')) { M.toast((r && r.message) || 'Hochladen hat nicht geklappt.'); return; }
+                    M.op({ op: 'patch', coll: 'material', id: it.id, fields: { bild: r.url } }); M.toast('Bild gespeichert.');
+                  });
+                };
+                im.onerror = function () { M.toast('Das Bild konnte nicht gelesen werden.'); };
+                im.src = fr.result;
+              };
+              fr.readAsDataURL(file);
+            };
+            inp.click();
+          },
           wseed: function () {
             fetch('/wunschliste/daten.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
               var have = M.items('material').filter(function (x) { return x.wunsch; }).map(function (x) { return lower(x.title); });
-              var ops = (d.eintraege || []).filter(function (x) { return x.name && have.indexOf(lower(x.name)) < 0; }).map(function (x) { return { op: 'set', coll: 'material', item: { id: M.uid(), wunsch: true, oeffentlich: true, title: x.name, kategorie: x.kategorie || '', anzahl: x.anzahl === null || x.anzahl === undefined ? '' : x.anzahl, preis: x.preis === null || x.preis === undefined ? '' : x.preis, gesamt: x.gesamt === null || x.gesamt === undefined ? '' : x.gesamt, link: x.link || '', bild: x.bild ? (/^https?:/.test(x.bild) ? x.bild : location.origin + x.bild) : '', bemerkung: x.bemerkung || '', status: 'Idee', von: me(), loans: [] } }; });
+              var mx = M.items('material').reduce(function (m, x) { return typeof x.ord === 'number' && x.ord > m ? x.ord : m; }, -1);
+              var ops = (d.eintraege || []).filter(function (x) { return x.name && have.indexOf(lower(x.name)) < 0; }).map(function (x) { mx++; return { op: 'set', coll: 'material', item: { id: M.uid(), ord: mx, wunsch: true, oeffentlich: x.oeffentlich !== false, title: x.name, kategorie: x.kategorie || '', anzahl: x.anzahl === null || x.anzahl === undefined ? '' : x.anzahl, preis: x.preis === null || x.preis === undefined ? '' : x.preis, gesamt: x.gesamt === null || x.gesamt === undefined ? '' : x.gesamt, link: x.link || '', bild: x.bild ? (/^https?:/.test(x.bild) ? x.bild : location.origin + x.bild) : '', bemerkung: x.bemerkung || '', status: 'Idee', von: me(), loans: [] } }; });
               if (!ops.length) { M.toast('Nichts Neues zu übernehmen.'); return; } M.ops(ops); M.toast(ops.length + ' Wünsche übernommen. Bitte Anzahl und Preise prüfen.');
             }).catch(function () { M.toast('Startliste konnte nicht geladen werden.'); });
           },
